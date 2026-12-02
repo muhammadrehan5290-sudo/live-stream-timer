@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LIVE FROM Overlay</title>
+<title>ENDING IN Overlay</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:transparent;overflow:hidden}
@@ -58,16 +58,6 @@ body{font-family:Arial,sans-serif}
   filter:drop-shadow(0 0 5px rgba(255,211,112,.75));
 }
 
-.dot{
-  width:13px;
-  height:13px;
-  min-width:13px;
-  border-radius:50%;
-  background:#ff3030;
-  box-shadow:0 0 12px #ff3030;
-  animation:pulse 1.2s infinite;
-}
-
 .label{
   font-size:22px;
   font-weight:800;
@@ -82,10 +72,6 @@ body{font-family:Arial,sans-serif}
 
 @keyframes goldRun{
   to{--gold-angle:360deg}
-}
-@keyframes pulse{
-  0%,100%{opacity:1;transform:scale(1)}
-  50%{opacity:.45;transform:scale(.78)}
 }
 @keyframes fade{
   from{opacity:0}
@@ -107,8 +93,7 @@ body{font-family:Arial,sans-serif}
 <body>
 
 <div class="overlay" id="box">
-  <span class="dot" id="dot"></span>
-  <span class="label" id="label">LIVE FROM</span>
+  <span class="label" id="label">ENDING IN</span>
   <span class="time" id="timer">00:00:00</span>
 </div>
 
@@ -133,17 +118,17 @@ function format(ms){
 }
 
 function render(){
-  let elapsed=timer.elapsedMs||0;
-  if(timer.status==="running"){
-    elapsed+=Date.now()-(timer.startedAt||Date.now());
-  }
-  $("timer").textContent=format(elapsed);
+  let remaining=timer.status==="running"
+    ?Math.max(0,(timer.endsAt||0)-Date.now())
+    :(timer.remainingMs||0);
+
+  $("timer").textContent=format(remaining);
 }
 
 function applyDesign(d){
   d=d||{};
 
-  $("label").textContent=d.label||"LIVE FROM";
+  $("label").textContent=d.label||"ENDING IN";
   $("label").style.color=d.labelColor||"#e8bd62";
   $("label").style.fontSize=(d.labelSize||22)+"px";
 
@@ -161,8 +146,6 @@ function applyDesign(d){
 
   $("box").style.background=`rgba(${r},${g},${b},${opacity})`;
 
-  $("dot").style.display=d.showDot===false?"none":"block";
-
   $("box").classList.remove("anim-fade","anim-slide","anim-glow");
 
   let animation=d.animation||"fade";
@@ -173,12 +156,12 @@ function applyDesign(d){
 }
 
 if(uid){
-  onValue(ref(db,"publicTimers/"+uid+"/live"),s=>{
+  onValue(ref(db,"publicTimers/"+uid+"/ending"),s=>{
     timer=s.val()||{};
     render();
   });
 
-  onValue(ref(db,"publicTimers/"+uid+"/settings/live"),s=>{
+  onValue(ref(db,"publicTimers/"+uid+"/settings/ending"),s=>{
     applyDesign(s.val());
   });
 
