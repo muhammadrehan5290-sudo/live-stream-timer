@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Stream Timer Panel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101018;color:#fff;font-family:Arial,sans-serif;padding:25px}
+.wrap{max-width:850px;margin:auto}
+h1{color:#e8bd62;text-align:center}
+.card{background:#1c1c29;border:1px solid #39394b;border-radius:14px;padding:22px;margin:18px 0}
+input{background:#11111b;color:white;border:1px solid #555;padding:12px;border-radius:8px;width:100%;margin:7px 0}
+button{background:#d6aa4d;color:#17120a;border:0;border-radius:8px;padding:11px 16px;font-weight:bold;cursor:pointer;margin:5px}
+button.secondary{background:#39394b;color:white}
+.timer{font-size:36px;font-weight:bold;text-align:center;margin:18px 0;color:#f1cb76}
+h2{text-align:center}
+.small{color:#aaa;text-align:center;font-size:13px}
+.hidden{display:none}
+.links button{width:100%;margin:6px 0}
+#message{color:#ff9999;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>LIVE STREAM TIMER</h1>
+
+<div class="card" id="loginBox">
+<h2>Streamer Login</h2>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">LOGIN</button>
+<button class="secondary" onclick="signup()">CREATE ACCOUNT</button>
+<p id="message"></p>
+</div>
+
+<div id="panel" class="hidden">
+<p class="small" id="account"></p>
+
+<div class="card">
+<h2>LIVE FROM</h2>
+<div class="timer" id="liveDisplay">00:00:00</div>
+<div style="text-align:center">
+<button onclick="liveStart()">START / RESUME</button>
+<button class="secondary" onclick="livePause()">PAUSE</button>
+<button class="secondary" onclick="liveReset()">RESET</button>
+</div>
+</div>
+
+<div class="card">
+<h2>ENDING IN</h2>
+<input id="minutes" type="number" min="1" placeholder="Countdown duration in minutes">
+<div class="timer" id="endDisplay">00:00:00</div>
+<div style="text-align:center">
+<button onclick="endStart()">START / RESUME</button>
+<button class="secondary" onclick="endPause()">PAUSE</button>
+<button class="secondary" onclick="endReset()">RESET</button>
+</div>
+</div>
+
+<div class="card links">
+<h2>YOUR OVERLAY LINKS</h2>
+<button onclick="copyLink('livefrom.html')">COPY LIVE FROM LINK</button>
+<button onclick="copyLink('endingin.html')">COPY ENDING IN LINK</button>
+<p class="small">Add these links as browser sources in OBS or TikTok LIVE Studio.</p>
+<button class="secondary" onclick="logout()">LOG OUT</button>
+</div>
+</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+let currentUser = null;
+let timerData = {};
+let unsubscribe = null;
+
+const $ = id => document.getElementById(id);
+
+window.login = async () => {
+  try {
+    $("message").textContent = "";
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  } catch(e) { $("message").textContent = e.message; }
+};
+
+window.signup = async () => {
+  try {
+    $("message").textContent = "";
+    await createUserWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  } catch(e) { $("message").textContent = e.message; }
+};
+
+window.logout = () => signOut(auth);
+
+onAuthStateChanged(auth, async user => {
+  currentUser = user;
+  $("loginBox").classList.toggle("hidden", !!user);
+  $("panel").classList.toggle("hidden", !user);
+
+  if (unsubscribe) unsubscribe();
+  if (!user) return;
+
+  $("account").textContent = "Logged in: " + user.email;
+
+  const privatePath = "streamers/" + user.uid;
+  const publicPath = "publicTimers/" + user.uid;
+
+  const existing = await get(ref(db, privatePath));
+  if (!existing.exists()) {
+    const initial = {
+      live: { status:"stopped", elapsedMs:0, startedAt:0 },
+      ending: { status:"stopped", remainingMs:0, endsAt:0 }
+    };
+    await set(ref(db, privatePath), initial);
+    await set(ref(db, publicPath), initial);
+  }
+
+  unsubscribe = onValue(ref(db, privatePath), snap => {
+    timerData = snap.val() || {};
+    render();
+  });
+});
+
+function formatTime(ms) {
+  let total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [h,m,s].map(v => String(v).padStart(2,"0")).join(":");
+}
+
+function liveValue() {
+  const t = timerData.live || {};
+  return (t.elapsedMs || 0) + (t.status === "running" ? Date.now() - (t.startedAt || Date.now()) : 0);
+}
+
+function endingValue() {
+  const t = timerData.ending || {};
+  return t.status === "running" ? Math.max(0, (t.endsAt || 0) - Date.now()) : (t.remainingMs || 0);
+}
+
+function render() {
+  $("liveDisplay").textContent = formatTime(liveValue());
+  $("endDisplay").textContent = formatTime(endingValue());
+}
+
+setInterval(render, 250);
+
+async function saveTimer(which, value) {
+  if (!currentUser) return;
+  const uid = currentUser.uid;
+  const updates = {};
+  updates["streamers/" + uid + "/" + which] = value;
+  updates["publicTimers/" + uid + "/" + which] = value;
+  await update(ref(db), updates);
+}
+
+window.liveStart = async () => {
+  const t = timerData.live || {};
+  if (t.status === "running") return;
+  await saveTimer("live", {
+    status:"running",
+    elapsedMs:t.elapsedMs || 0,
+    startedAt:Date.now()
+  });
+};
+
+window.livePause = async () => {
+  const t = timerData.live || {};
+  if (t.status !== "running") return;
+  await saveTimer("live", {
+    status:"paused",
+    elapsedMs:(t.elapsedMs || 0) + Date.now() - (t.startedAt || Date.now()),
+    startedAt:0
+  });
+};
+
+window.liveReset = async () => {
+  await saveTimer("live", {status:"stopped",elapsedMs:0,startedAt:0});
+};
+
+window.endStart = async () => {
+  const t = timerData.ending || {};
+  let remaining = t.remainingMs || 0;
+
+  if (t.status === "running") return;
+  if (t.status === "stopped" || remaining <= 0) {
+    const mins = Number($("minutes").value);
+    if (!mins || mins < 1) {
+      alert("Enter the countdown duration in minutes first.");
+      return;
+    }
+    remaining = mins * 60000;
+  }
+
+  await saveTimer("ending", {
+    status:"running",
+    remainingMs:remaining,
+    endsAt:Date.now() + remaining
+  });
+};
+
+window.endPause = async () => {
+  const t = timerData.ending || {};
+  if (t.status !== "running") return;
+  await saveTimer("ending", {
+    status:"paused",
+    remainingMs:Math.max(0,(t.endsAt || 0) - Date.now()),
+    endsAt:0
+  });
+};
+
+window.endReset = async () => {
+  await saveTimer("ending", {status:"stopped",remainingMs:0,endsAt:0});
+};
+
+window.copyLink = async file => {
+  const url = new URL(file, location.href);
+  url.searchParams.set("uid", currentUser.uid);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    alert("Overlay link copied!");
+  } catch(e) {
+    prompt("Copy your overlay link:", url.href);
+  }
+};
+</script>
+</body>
+</html>
