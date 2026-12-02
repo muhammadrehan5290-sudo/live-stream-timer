@@ -9,30 +9,109 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:transparent;overflow:hidden}
 body{font-family:Arial,sans-serif}
+
 .overlay{
-display:inline-flex;align-items:center;gap:12px;
-padding:12px 20px;border:2px solid #d6aa4d;
-border-radius:12px;background:rgba(12,12,16,.82);
-color:white;white-space:nowrap;transform-origin:left center;
+  --gold-angle:0deg;
+  position:relative;
+  isolation:isolate;
+  display:inline-flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 20px;
+  border:2px solid transparent;
+  border-radius:12px;
+  background:rgba(12,12,16,.82);
+  color:white;
+  white-space:nowrap;
+  transform-origin:left center;
+  box-shadow:0 0 12px rgba(214,170,77,.15);
 }
-.dot{width:13px;height:13px;min-width:13px;border-radius:50%;background:#ff3030;box-shadow:0 0 12px #ff3030;animation:pulse 1.2s infinite}
-.label{font-size:22px;font-weight:800;color:#e8bd62}
-.time{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
-@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes slide{from{opacity:0;transform:translateX(-35px)}to{opacity:1;transform:translateX(0)}}
-@keyframes glow{0%,100%{filter:drop-shadow(0 0 2px currentColor)}50%{filter:drop-shadow(0 0 12px currentColor)}}
+
+.overlay::before{
+  content:"";
+  position:absolute;
+  inset:-2px;
+  padding:2px;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:-1;
+  background:conic-gradient(
+    from var(--gold-angle),
+    #3d2608 0deg,
+    #805717 35deg,
+    #d6aa4d 65deg,
+    #fff3b0 90deg,
+    #d6aa4d 115deg,
+    #805717 150deg,
+    #3d2608 180deg,
+    #805717 215deg,
+    #d6aa4d 245deg,
+    #fff3b0 270deg,
+    #d6aa4d 295deg,
+    #805717 330deg,
+    #3d2608 360deg
+  );
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  animation:goldRun 3s linear infinite;
+  filter:drop-shadow(0 0 5px rgba(255,211,112,.75));
+}
+
+.dot{
+  width:13px;
+  height:13px;
+  min-width:13px;
+  border-radius:50%;
+  background:#ff3030;
+  box-shadow:0 0 12px #ff3030;
+  animation:pulse 1.2s infinite;
+}
+
+.label{
+  font-size:22px;
+  font-weight:800;
+  color:#e8bd62;
+}
+
+.time{
+  font-size:30px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+
+@keyframes goldRun{
+  to{--gold-angle:360deg}
+}
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.45;transform:scale(.78)}
+}
+@keyframes fade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes slide{
+  from{opacity:0;transform:translateX(-35px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@keyframes glow{
+  0%,100%{filter:drop-shadow(0 0 2px #d6aa4d)}
+  50%{filter:drop-shadow(0 0 12px #ffd978)}
+}
 .anim-fade{animation:fade .9s ease both}
 .anim-slide{animation:slide .8s ease both}
 .anim-glow{animation:glow 2s ease-in-out infinite}
 </style>
 </head>
 <body>
+
 <div class="overlay" id="box">
-<span class="dot" id="dot"></span>
-<span class="label" id="label">LIVE FROM</span>
-<span class="time" id="timer">00:00:00</span>
+  <span class="dot" id="dot"></span>
+  <span class="label" id="label">LIVE FROM</span>
+  <span class="time" id="timer">00:00:00</span>
 </div>
+
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getDatabase,ref,onValue}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -41,49 +120,72 @@ import{firebaseConfig}from"./firebase-config.js";
 const app=initializeApp(firebaseConfig);
 const db=getDatabase(app);
 const uid=new URLSearchParams(location.search).get("uid");
+
 const $=id=>document.getElementById(id);
 let timer={};
-let design={};
 
 function format(ms){
-let n=Math.max(0,Math.floor(ms/1000));
-let h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;
-return[h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
+  let n=Math.max(0,Math.floor(ms/1000));
+  let h=Math.floor(n/3600);
+  let m=Math.floor(n%3600/60);
+  let s=n%60;
+  return[h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
 }
 
 function render(){
-let elapsed=(timer.elapsedMs||0);
-if(timer.status==="running")elapsed+=Date.now()-(timer.startedAt||Date.now());
-$("timer").textContent=format(elapsed);
+  let elapsed=timer.elapsedMs||0;
+  if(timer.status==="running"){
+    elapsed+=Date.now()-(timer.startedAt||Date.now());
+  }
+  $("timer").textContent=format(elapsed);
 }
 
 function applyDesign(d){
-design=d||{};
-$("label").textContent=design.label||"LIVE FROM";
-$("label").style.color=design.labelColor||"#e8bd62";
-$("label").style.fontSize=(design.labelSize||22)+"px";
-$("timer").style.color=design.timerColor||"#ffffff";
-$("timer").style.fontSize=(design.timerSize||30)+"px";
-$("box").style.borderColor=design.borderColor||"#d6aa4d";
-$("box").style.borderWidth=(design.borderWidth??2)+"px";
-let c=design.bgColor||"#0c0c10";
-let opacity=Math.min(100,Math.max(0,Number(design.bgOpacity??82)))/100;
-let r=parseInt(c.slice(1,3),16),g=parseInt(c.slice(3,5),16),b=parseInt(c.slice(5,7),16);
-$("box").style.background=`rgba(${r},${g},${b},${opacity})`;
-$("dot").style.display=design.showDot===false?"none":"block";
-$("box").classList.remove("anim-fade","anim-slide","anim-glow");
-let a=design.animation||"fade";
-if(a!=="none"){
-void $("box").offsetWidth;
-$("box").classList.add("anim-"+a);
-}
+  d=d||{};
+
+  $("label").textContent=d.label||"LIVE FROM";
+  $("label").style.color=d.labelColor||"#e8bd62";
+  $("label").style.fontSize=(d.labelSize||22)+"px";
+
+  $("timer").style.color=d.timerColor||"#ffffff";
+  $("timer").style.fontSize=(d.timerSize||30)+"px";
+
+  $("box").style.borderColor="transparent";
+  $("box").style.borderWidth="2px";
+
+  let c=d.bgColor||"#0c0c10";
+  let opacity=Math.min(100,Math.max(0,Number(d.bgOpacity??82)))/100;
+  let r=parseInt(c.slice(1,3),16);
+  let g=parseInt(c.slice(3,5),16);
+  let b=parseInt(c.slice(5,7),16);
+
+  $("box").style.background=`rgba(${r},${g},${b},${opacity})`;
+
+  $("dot").style.display=d.showDot===false?"none":"block";
+
+  $("box").classList.remove("anim-fade","anim-slide","anim-glow");
+
+  let animation=d.animation||"fade";
+  if(animation!=="none"){
+    void $("box").offsetWidth;
+    $("box").classList.add("anim-"+animation);
+  }
 }
 
 if(uid){
-onValue(ref(db,"publicTimers/"+uid+"/live"),s=>{timer=s.val()||{};render()});
-onValue(ref(db,"publicTimers/"+uid+"/settings/live"),s=>applyDesign(s.val()));
-setInterval(render,250);
-}else{$("label").textContent="INVALID OVERLAY LINK";}
+  onValue(ref(db,"publicTimers/"+uid+"/live"),s=>{
+    timer=s.val()||{};
+    render();
+  });
+
+  onValue(ref(db,"publicTimers/"+uid+"/settings/live"),s=>{
+    applyDesign(s.val());
+  });
+
+  setInterval(render,250);
+}else{
+  $("label").textContent="INVALID OVERLAY LINK";
+}
 </script>
 </body>
 </html>
