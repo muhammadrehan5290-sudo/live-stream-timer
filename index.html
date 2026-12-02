@@ -1,24 +1,31 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Live Stream Timer Panel</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101018;color:#fff;font-family:Arial,sans-serif;padding:25px}
-.wrap{max-width:850px;margin:auto}
-h1{color:#e8bd62;text-align:center}
-.card{background:#1c1c29;border:1px solid #39394b;border-radius:14px;padding:22px;margin:18px 0}
-input{background:#11111b;color:white;border:1px solid #555;padding:12px;border-radius:8px;width:100%;margin:7px 0}
-button{background:#d6aa4d;color:#17120a;border:0;border-radius:8px;padding:11px 16px;font-weight:bold;cursor:pointer;margin:5px}
-button.secondary{background:#39394b;color:white}
-.timer{font-size:36px;font-weight:bold;text-align:center;margin:18px 0;color:#f1cb76}
+body{margin:0;padding:18px;background:#101018;color:white;font-family:Arial,sans-serif}
+.wrap{max-width:900px;margin:auto}
+h1{text-align:center;color:#e8bd62}
+.card{background:#1c1c29;border:1px solid #39394b;border-radius:14px;padding:20px;margin:16px 0}
 h2{text-align:center}
-.small{color:#aaa;text-align:center;font-size:13px}
+input,select{width:100%;padding:11px;background:#11111b;color:white;border:1px solid #555;border-radius:8px}
+input[type=color]{height:43px;padding:4px}
+input[type=checkbox]{width:auto}
+label{font-size:13px;color:#ccc;display:block;margin-bottom:5px}
+.field{margin:9px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{background:#d6aa4d;color:#17120a;border:0;border-radius:8px;padding:11px 15px;font-weight:bold;margin:4px;cursor:pointer}
+.secondary{background:#39394b;color:white}
+.actions{text-align:center;margin-top:12px}
+.timer{text-align:center;font-size:34px;font-weight:bold;color:#f1cb76;margin:18px}
+.small,.hint{text-align:center;color:#aaa;font-size:13px}
 .hidden{display:none}
-.links button{width:100%;margin:6px 0}
-#message{color:#ff9999;text-align:center}
+.links button{width:100%}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -28,19 +35,29 @@ h2{text-align:center}
 <div class="card" id="loginBox">
 <h2>Streamer Login</h2>
 <input id="email" type="email" placeholder="Email address">
+<br><br>
 <input id="password" type="password" placeholder="Password">
+<div class="actions">
 <button onclick="login()">LOGIN</button>
 <button class="secondary" onclick="signup()">CREATE ACCOUNT</button>
-<p id="message"></p>
+</div>
+<p id="message" class="small"></p>
 </div>
 
 <div id="panel" class="hidden">
-<p class="small" id="account"></p>
+<p id="account" class="small"></p>
 
 <div class="card">
 <h2>LIVE FROM</h2>
 <div class="timer" id="liveDisplay">00:00:00</div>
-<div style="text-align:center">
+<p class="hint">Set any starting time. Example: 2 hours = 02:00:00.</p>
+<div class="grid">
+<div class="field"><label>Starting hours</label><input id="liveHours" type="number" min="0" value="0"></div>
+<div class="field"><label>Starting minutes</label><input id="liveMinutes" type="number" min="0" max="59" value="0"></div>
+<div class="field"><label>Starting seconds</label><input id="liveSeconds" type="number" min="0" max="59" value="0"></div>
+</div>
+<div class="actions">
+<button onclick="setLiveOffset()">SET START TIME</button>
 <button onclick="liveStart()">START / RESUME</button>
 <button class="secondary" onclick="livePause()">PAUSE</button>
 <button class="secondary" onclick="liveReset()">RESET</button>
@@ -49,13 +66,64 @@ h2{text-align:center}
 
 <div class="card">
 <h2>ENDING IN</h2>
-<input id="minutes" type="number" min="1" placeholder="Countdown duration in minutes">
-<div class="timer" id="endDisplay">00:00:00</div>
-<div style="text-align:center">
+<div class="grid">
+<div class="field"><label>Countdown hours</label><input id="endHours" type="number" min="0" value="0"></div>
+<div class="field"><label>Countdown minutes</label><input id="endMinutes" type="number" min="0" value="30"></div>
+<div class="field"><label>Countdown seconds</label><input id="endSeconds" type="number" min="0" value="0"></div>
+</div>
+<div class="timer" id="endDisplay">00:30:00</div>
+<div class="actions">
 <button onclick="endStart()">START / RESUME</button>
 <button class="secondary" onclick="endPause()">PAUSE</button>
 <button class="secondary" onclick="endReset()">RESET</button>
 </div>
+</div>
+
+<div class="card">
+<h2>LIVE FROM DESIGN</h2>
+<div class="grid">
+<div class="field"><label>Title</label><input id="liveLabel" value="LIVE FROM"></div>
+<div class="field"><label>Animation</label>
+<select id="liveAnimation">
+<option value="fade">Fade in</option>
+<option value="slide">Slide in</option>
+<option value="glow">Glow pulse</option>
+<option value="none">No animation</option>
+</select></div>
+<div class="field"><label>Title color</label><input id="liveLabelColor" type="color" value="#e8bd62"></div>
+<div class="field"><label>Timer color</label><input id="liveTimerColor" type="color" value="#ffffff"></div>
+<div class="field"><label>Border color</label><input id="liveBorderColor" type="color" value="#d6aa4d"></div>
+<div class="field"><label>Background color</label><input id="liveBgColor" type="color" value="#0c0c10"></div>
+<div class="field"><label>Title size</label><input id="liveLabelSize" type="number" min="10" max="100" value="22"></div>
+<div class="field"><label>Timer size</label><input id="liveTimerSize" type="number" min="10" max="120" value="30"></div>
+<div class="field"><label>Border thickness</label><input id="liveBorderWidth" type="number" min="0" max="12" value="2"></div>
+<div class="field"><label>Background opacity (%)</label><input id="liveBgOpacity" type="number" min="0" max="100" value="82"></div>
+</div>
+<label><input id="liveShowDot" type="checkbox" checked> Show red LIVE dot</label>
+<div class="actions"><button onclick="saveDesign('live')">SAVE LIVE FROM DESIGN</button></div>
+</div>
+
+<div class="card">
+<h2>ENDING IN DESIGN</h2>
+<div class="grid">
+<div class="field"><label>Title</label><input id="endLabel" value="ENDING IN"></div>
+<div class="field"><label>Animation</label>
+<select id="endAnimation">
+<option value="fade">Fade in</option>
+<option value="slide">Slide in</option>
+<option value="glow">Glow pulse</option>
+<option value="none">No animation</option>
+</select></div>
+<div class="field"><label>Title color</label><input id="endLabelColor" type="color" value="#e8bd62"></div>
+<div class="field"><label>Timer color</label><input id="endTimerColor" type="color" value="#ffffff"></div>
+<div class="field"><label>Border color</label><input id="endBorderColor" type="color" value="#d6aa4d"></div>
+<div class="field"><label>Background color</label><input id="endBgColor" type="color" value="#0c0c10"></div>
+<div class="field"><label>Title size</label><input id="endLabelSize" type="number" min="10" max="100" value="22"></div>
+<div class="field"><label>Timer size</label><input id="endTimerSize" type="number" min="10" max="120" value="30"></div>
+<div class="field"><label>Border thickness</label><input id="endBorderWidth" type="number" min="0" max="12" value="2"></div>
+<div class="field"><label>Background opacity (%)</label><input id="endBgOpacity" type="number" min="0" max="100" value="82"></div>
+</div>
+<div class="actions"><button onclick="saveDesign('ending')">SAVE ENDING IN DESIGN</button></div>
 </div>
 
 <div class="card links">
@@ -63,174 +131,204 @@ h2{text-align:center}
 <button onclick="copyLink('livefrom.html')">COPY LIVE FROM LINK</button>
 <button onclick="copyLink('endingin.html')">COPY ENDING IN LINK</button>
 <p class="small">Add these links as browser sources in OBS or TikTok LIVE Studio.</p>
-<button class="secondary" onclick="logout()">LOG OUT</button>
+<div class="actions"><button class="secondary" onclick="logout()">LOG OUT</button></div>
 </div>
 </div>
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, get, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { firebaseConfig } from "./firebase-config.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getDatabase,ref,get,set,onValue,update} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {firebaseConfig} from "./firebase-config.js";
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getDatabase(app);
+const $=id=>document.getElementById(id);
 
-let currentUser = null;
-let timerData = {};
-let unsubscribe = null;
+let currentUser=null;
+let data={};
+let unsubscribe=null;
 
-const $ = id => document.getElementById(id);
-
-window.login = async () => {
-  try {
-    $("message").textContent = "";
-    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
-  } catch(e) { $("message").textContent = e.message; }
+const defaults={
+live:{label:"LIVE FROM",animation:"fade",labelColor:"#e8bd62",timerColor:"#ffffff",borderColor:"#d6aa4d",bgColor:"#0c0c10",labelSize:22,timerSize:30,borderWidth:2,bgOpacity:82,showDot:true},
+ending:{label:"ENDING IN",animation:"fade",labelColor:"#e8bd62",timerColor:"#ffffff",borderColor:"#d6aa4d",bgColor:"#0c0c10",labelSize:22,timerSize:30,borderWidth:2,bgOpacity:82,showDot:false}
 };
 
-window.signup = async () => {
-  try {
-    $("message").textContent = "";
-    await createUserWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
-  } catch(e) { $("message").textContent = e.message; }
+window.login=async()=>{
+try{
+$("message").textContent="";
+await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
+}catch(e){$("message").textContent=e.message}
 };
 
-window.logout = () => signOut(auth);
+window.signup=async()=>{
+try{
+$("message").textContent="";
+await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
+}catch(e){$("message").textContent=e.message}
+};
 
-onAuthStateChanged(auth, async user => {
-  currentUser = user;
-  $("loginBox").classList.toggle("hidden", !!user);
-  $("panel").classList.toggle("hidden", !user);
+window.logout=()=>signOut(auth);
 
-  if (unsubscribe) unsubscribe();
-  if (!user) return;
+onAuthStateChanged(auth,async user=>{
+currentUser=user;
+$("loginBox").classList.toggle("hidden",!!user);
+$("panel").classList.toggle("hidden",!user);
+if(unsubscribe)unsubscribe();
+if(!user)return;
 
-  $("account").textContent = "Logged in: " + user.email;
+$("account").textContent="Logged in: "+user.email;
+const path="streamers/"+user.uid;
+const snap=await get(ref(db,path));
 
-  const privatePath = "streamers/" + user.uid;
-  const publicPath = "publicTimers/" + user.uid;
+if(!snap.exists()){
+const initial={
+live:{status:"stopped",elapsedMs:0,startedAt:0},
+ending:{status:"stopped",remainingMs:0,endsAt:0},
+settings:defaults
+};
+await set(ref(db,path),initial);
+await set(ref(db,"publicTimers/"+user.uid),initial);
+}else{
+const old=snap.val()||{};
+const settings={...defaults,...(old.settings||{})};
+await update(ref(db,path),{settings});
+await update(ref(db,"publicTimers/"+user.uid),{settings});
+}
 
-  const existing = await get(ref(db, privatePath));
-  if (!existing.exists()) {
-    const initial = {
-      live: { status:"stopped", elapsedMs:0, startedAt:0 },
-      ending: { status:"stopped", remainingMs:0, endsAt:0 }
-    };
-    await set(ref(db, privatePath), initial);
-    await set(ref(db, publicPath), initial);
-  }
-
-  unsubscribe = onValue(ref(db, privatePath), snap => {
-    timerData = snap.val() || {};
-    render();
-  });
+unsubscribe=onValue(ref(db,path),s=>{
+data=s.val()||{};
+render();
+loadDesigns();
+});
 });
 
-function formatTime(ms) {
-  let total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return [h,m,s].map(v => String(v).padStart(2,"0")).join(":");
+function format(ms){
+let n=Math.max(0,Math.floor(ms/1000));
+let h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;
+return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
 }
 
-function liveValue() {
-  const t = timerData.live || {};
-  return (t.elapsedMs || 0) + (t.status === "running" ? Date.now() - (t.startedAt || Date.now()) : 0);
+function liveValue(){
+let t=data.live||{};
+return (t.elapsedMs||0)+(t.status==="running"?Date.now()-(t.startedAt||Date.now()):0);
 }
 
-function endingValue() {
-  const t = timerData.ending || {};
-  return t.status === "running" ? Math.max(0, (t.endsAt || 0) - Date.now()) : (t.remainingMs || 0);
+function endValue(){
+let t=data.ending||{};
+return t.status==="running"?Math.max(0,(t.endsAt||0)-Date.now()):(t.remainingMs||0);
 }
 
-function render() {
-  $("liveDisplay").textContent = formatTime(liveValue());
-  $("endDisplay").textContent = formatTime(endingValue());
+function render(){
+$("liveDisplay").textContent=format(liveValue());
+$("endDisplay").textContent=format(endValue());
+}
+setInterval(render,250);
+
+async function savePart(which,value){
+if(!currentUser)return;
+let uid=currentUser.uid;
+let changes={};
+changes["streamers/"+uid+"/"+which]=value;
+changes["publicTimers/"+uid+"/"+which]=value;
+await update(ref(db),changes);
 }
 
-setInterval(render, 250);
+window.setLiveOffset=async()=>{
+let h=Math.max(0,Number($("liveHours").value)||0);
+let m=Math.max(0,Number($("liveMinutes").value)||0);
+let s=Math.max(0,Number($("liveSeconds").value)||0);
+let elapsed=(h*3600+m*60+s)*1000;
+await savePart("live",{status:"paused",elapsedMs:elapsed,startedAt:0});
+alert("Starting time set. Press START / RESUME.");
+};
 
-async function saveTimer(which, value) {
-  if (!currentUser) return;
-  const uid = currentUser.uid;
-  const updates = {};
-  updates["streamers/" + uid + "/" + which] = value;
-  updates["publicTimers/" + uid + "/" + which] = value;
-  await update(ref(db), updates);
+window.liveStart=async()=>{
+let t=data.live||{};
+if(t.status==="running")return;
+await savePart("live",{status:"running",elapsedMs:t.elapsedMs||0,startedAt:Date.now()});
+};
+
+window.livePause=async()=>{
+let t=data.live||{};
+if(t.status!=="running")return;
+await savePart("live",{status:"paused",elapsedMs:(t.elapsedMs||0)+Date.now()-(t.startedAt||Date.now()),startedAt:0});
+};
+
+window.liveReset=async()=>{
+await savePart("live",{status:"stopped",elapsedMs:0,startedAt:0});
+};
+
+window.endStart=async()=>{
+let t=data.ending||{};
+if(t.status==="running")return;
+let remaining=t.remainingMs||0;
+if(t.status==="stopped"||remaining<=0){
+let h=Math.max(0,Number($("endHours").value)||0);
+let m=Math.max(0,Number($("endMinutes").value)||0);
+let s=Math.max(0,Number($("endSeconds").value)||0);
+remaining=(h*3600+m*60+s)*1000;
+if(remaining<=0){alert("Enter a countdown duration first.");return;}
+}
+await savePart("ending",{status:"running",remainingMs:remaining,endsAt:Date.now()+remaining});
+};
+
+window.endPause=async()=>{
+let t=data.ending||{};
+if(t.status!=="running")return;
+await savePart("ending",{status:"paused",remainingMs:Math.max(0,(t.endsAt||0)-Date.now()),endsAt:0});
+};
+
+window.endReset=async()=>{
+await savePart("ending",{status:"stopped",remainingMs:0,endsAt:0});
+};
+
+function loadDesigns(){
+for(let [key,p] of [["live","live"],["ending","end"]]){
+let d=(data.settings||{})[key]||defaults[key];
+let fields={
+Label:d.label,Animation:d.animation,LabelColor:d.labelColor,
+TimerColor:d.timerColor,BorderColor:d.borderColor,BgColor:d.bgColor,
+LabelSize:d.labelSize,TimerSize:d.timerSize,BorderWidth:d.borderWidth,
+BgOpacity:d.bgOpacity
+};
+for(let [suffix,value] of Object.entries(fields)){
+let el=$(p+suffix);
+if(el)el.value=value;
+}
+if(key==="live")$("liveShowDot").checked=d.showDot!==false;
+}
 }
 
-window.liveStart = async () => {
-  const t = timerData.live || {};
-  if (t.status === "running") return;
-  await saveTimer("live", {
-    status:"running",
-    elapsedMs:t.elapsedMs || 0,
-    startedAt:Date.now()
-  });
+window.saveDesign=async key=>{
+let p=key==="live"?"live":"end";
+let d={
+label:$(p+"Label").value||defaults[key].label,
+animation:$(p+"Animation").value,
+labelColor:$(p+"LabelColor").value,
+timerColor:$(p+"TimerColor").value,
+borderColor:$(p+"BorderColor").value,
+bgColor:$(p+"BgColor").value,
+labelSize:Math.min(100,Math.max(10,Number($(p+"LabelSize").value)||22)),
+timerSize:Math.min(120,Math.max(10,Number($(p+"TimerSize").value)||30)),
+borderWidth:Math.min(12,Math.max(0,Number($(p+"BorderWidth").value)||0)),
+bgOpacity:Math.min(100,Math.max(0,Number($(p+"BgOpacity").value)||0)),
+showDot:key==="live"?$("liveShowDot").checked:false
+};
+let settings={...(data.settings||defaults),[key]:d};
+await savePart("settings",settings);
+alert("Design saved successfully!");
 };
 
-window.livePause = async () => {
-  const t = timerData.live || {};
-  if (t.status !== "running") return;
-  await saveTimer("live", {
-    status:"paused",
-    elapsedMs:(t.elapsedMs || 0) + Date.now() - (t.startedAt || Date.now()),
-    startedAt:0
-  });
-};
-
-window.liveReset = async () => {
-  await saveTimer("live", {status:"stopped",elapsedMs:0,startedAt:0});
-};
-
-window.endStart = async () => {
-  const t = timerData.ending || {};
-  let remaining = t.remainingMs || 0;
-
-  if (t.status === "running") return;
-  if (t.status === "stopped" || remaining <= 0) {
-    const mins = Number($("minutes").value);
-    if (!mins || mins < 1) {
-      alert("Enter the countdown duration in minutes first.");
-      return;
-    }
-    remaining = mins * 60000;
-  }
-
-  await saveTimer("ending", {
-    status:"running",
-    remainingMs:remaining,
-    endsAt:Date.now() + remaining
-  });
-};
-
-window.endPause = async () => {
-  const t = timerData.ending || {};
-  if (t.status !== "running") return;
-  await saveTimer("ending", {
-    status:"paused",
-    remainingMs:Math.max(0,(t.endsAt || 0) - Date.now()),
-    endsAt:0
-  });
-};
-
-window.endReset = async () => {
-  await saveTimer("ending", {status:"stopped",remainingMs:0,endsAt:0});
-};
-
-window.copyLink = async file => {
-  const url = new URL(file, location.href);
-  url.searchParams.set("uid", currentUser.uid);
-  try {
-    await navigator.clipboard.writeText(url.href);
-    alert("Overlay link copied!");
-  } catch(e) {
-    prompt("Copy your overlay link:", url.href);
-  }
+window.copyLink=async file=>{
+let url=new URL(file,location.href);
+url.searchParams.set("uid",currentUser.uid);
+try{
+await navigator.clipboard.writeText(url.href);
+alert("Overlay link copied!");
+}catch(e){prompt("Copy your overlay link:",url.href);}
 };
 </script>
 </body>
