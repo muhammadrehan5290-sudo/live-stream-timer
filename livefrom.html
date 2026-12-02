@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIVE FROM Overlay</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;overflow:hidden}
+body{font-family:Arial,sans-serif}
+.overlay{
+display:inline-flex;
+align-items:center;
+gap:12px;
+padding:12px 20px;
+border:2px solid #d6aa4d;
+border-radius:12px;
+background:rgba(12,12,16,.82);
+color:#fff;
+white-space:nowrap;
+}
+.dot{
+width:13px;height:13px;border-radius:50%;
+background:#ff3030;
+box-shadow:0 0 12px #ff3030;
+}
+.label{font-size:22px;font-weight:800;color:#e8bd62}
+.time{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="overlay">
+<span class="dot"></span>
+<span class="label">LIVE FROM</span>
+<span class="time" id="timer">00:00:00</span>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {firebaseConfig} from "./firebase-config.js";
+
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
+const uid=new URLSearchParams(location.search).get("uid");
+const display=document.getElementById("timer");
+
+function format(ms){
+ const total=Math.max(0,Math.floor(ms/1000));
+ const h=Math.floor(total/3600);
+ const m=Math.floor(total%3600/60);
+ const s=total%60;
+ return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
+}
+
+if(!uid){
+ display.textContent="NO UID";
+}else{
+ onValue(ref(db,"publicTimers/"+uid+"/live"),snap=>{
+  const t=snap.val()||{};
+  const elapsed=(t.elapsedMs||0)+
+    (t.status==="running"?Date.now()-(t.startedAt||Date.now()):0);
+  display.textContent=format(elapsed);
+ });
+ setInterval(()=>{
+  // Refresh the displayed running time every second.
+  const t=window.liveTimerData||{};
+  if(t.status==="running"){
+   display.textContent=format((t.elapsedMs||0)+Date.now()-(t.startedAt||Date.now()));
+  }
+ },1000);
+ onValue(ref(db,"publicTimers/"+uid+"/live"),snap=>{
+  window.liveTimerData=snap.val()||{};
+ });
+}
+</script>
+</body>
+</html>
